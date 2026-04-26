@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChetnaApps — GEM Bidder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/static/app.js"></script>
+    <style>body { font-family: 'Inter', system-ui, sans-serif; }</style>
+</head>
+<body class="bg-gray-50 min-h-screen" onload="requireAuth(); init();">
+
+    <div id="header"></div>
+
+    <main class="max-w-4xl mx-auto px-6 py-10">
+        <h2 class="text-xl font-semibold text-gray-800 mb-1">GEM Bidder Assistant</h2>
+        <p class="text-gray-500 text-sm mb-2">Enter tender details. Claude drafts the full technical bid document in 4 steps.</p>
+        <div class="bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded px-4 py-2 mb-8">
+            The generated document is a draft for human review. Prices are never set by AI — you enter those before downloading.
+        </div>
+
+        <!-- Input form -->
+        <div id="inputSection" class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Tender Details</h3>
+            <div class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Tender ID</label>
+                        <input id="tenderId" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="GEM/2024/B/4521876">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Estimated Value (₹)</label>
+                        <input id="estimatedValue" type="number" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="1200000">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-medium text-gray-600 mb-1">Tender Title</label>
+                        <input id="tenderTitle" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Supply of road marking machinery">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Scope of Work (paste from GEM portal)</label>
+                    <textarea id="scopeOfWork" rows="4" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Detailed scope of work..."></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Technical Specifications</label>
+                    <textarea id="technicalSpecs" rows="4" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Technical requirements from the tender document..."></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Company Profile / Capabilities</label>
+                    <textarea id="companyProfile" rows="3" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Chetna Engineering capabilities relevant to this tender..."></textarea>
+                </div>
+            </div>
+            <div id="errorMsg" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded px-4 py-3 mt-4"></div>
+            <button onclick="startBid()" class="mt-5 w-full py-2 rounded text-sm font-medium text-white" style="background:#1A3A6B">Generate Bid Document</button>
+        </div>
+
+        <!-- Progress steps -->
+        <div id="progressSection" class="hidden bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Generating Bid...</h3>
+            <div class="space-y-3" id="steps">
+                <div id="step1" class="flex items-center gap-3 text-sm text-gray-400">
+                    <span id="s1icon">⏳</span> Step 1: Analysing scope & compliance requirements
+                </div>
+                <div id="step2" class="flex items-center gap-3 text-sm text-gray-400">
+                    <span id="s2icon">⏳</span> Step 2: Drafting technical proposal
+                </div>
+                <div id="step3" class="flex items-center gap-3 text-sm text-gray-400">
+                    <span id="s3icon">⏳</span> Step 3: Building compliance checklist
+                </div>
+                <div id="step4" class="flex items-center gap-3 text-sm text-gray-400">
+                    <span id="s4icon">⏳</span> Step 4: Writing price justification narrative
+                </div>
+            </div>
+        </div>
+
+        <!-- Review panel -->
+        <div id="reviewSection" class="hidden bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h3 class="font-semibold text-gray-700 mb-2">Review & Edit Draft</h3>
+            <p class="text-xs text-gray-500 mb-4">All sections are editable. Review carefully before approving.</p>
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1 uppercase tracking-wide">Scope Analysis</label>
+                    <textarea id="reviewScope" rows="5" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1 uppercase tracking-wide">Technical Proposal</label>
+                    <textarea id="reviewTechnical" rows="6" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1 uppercase tracking-wide">Compliance Checklist</label>
+                    <textarea id="reviewCompliance" rows="5" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1 uppercase tracking-wide">Price Justification</label>
+                    <textarea id="reviewPrice" rows="4" class="w-full border border-gray-300 rounded px-3 py-2 text-sm"></textarea>
+                </div>
+            </div>
+            <button onclick="approveBid()" class="mt-5 w-full py-2 rounded text-sm font-medium text-white" style="background:#166534">Approve & Build Document</button>
+        </div>
+
+        <!-- Download -->
+        <div id="downloadSection" class="hidden bg-white border border-gray-200 rounded-lg p-6 mb-6 text-center">
+            <div class="text-3xl mb-3">✅</div>
+            <p class="font-semibold text-gray-800 mb-1">Bid document ready</p>
+            <p class="text-sm text-gray-500 mb-4">Review the .docx before submitting on the GEM portal.</p>
+            <a id="downloadLink" href="#" target="_blank" class="inline-block py-2 px-6 rounded text-sm font-medium text-white" style="background:#1A3A6B">Download .docx</a>
+        </div>
+
+        <!-- History -->
+        <div class="bg-white border border-gray-200 rounded-lg p-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Bid History</h3>
+            <div id="historyTable" class="text-sm text-gray-500">Loading...</div>
+        </div>
+    </main>
+
+    <script>
+        let currentBidId = null;
+        let pollTimer = null;
+
+        function init() {
+            document.getElementById('header').innerHTML = renderHeader('GEM Bidder');
+            loadHistory();
+        }
+
+        async function startBid() {
+            const payload = {
+                tender_id: document.getElementById('tenderId').value,
+                tender_title: document.getElementById('tenderTitle').value,
+                scope_of_work: document.getElementById('scopeOfWork').value,
+                technical_specs: document.getElementById('technicalSpecs').value,
+                company_profile: document.getElementById('companyProfile').value,
+                estimated_value: parseFloat(document.getElementById('estimatedValue').value) || 0,
+                bid_validity_days: 90,
+                past_projects: [],
+            };
+
+            const errEl = document.getElementById('errorMsg');
+            errEl.classList.add('hidden');
+
+            const res = await fetchWithAuth('/api/gem/create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+
+            if (!res) return;
+            if (!res.ok) {
+                const e = await res.json();
+                errEl.textContent = e.detail || 'Failed to start bid';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const { bid_id } = await res.json();
+            currentBidId = bid_id;
+            document.getElementById('inputSection').classList.add('hidden');
+            document.getElementById('progressSection').classList.remove('hidden');
+            pollBidStatus(bid_id);
+        }
+
+        const stepMap = { analysing: 1, drafting: 2, compliance: 3, pricing: 4, review: 4 };
+
+        function pollBidStatus(bidId) {
+            pollTimer = setInterval(async () => {
+                const res = await fetchWithAuth(`/api/gem/${bidId}/status`);
+                if (!res) return;
+                const { status } = await res.json();
+
+                const step = stepMap[status] || 0;
+                ['s1icon','s2icon','s3icon','s4icon'].forEach((id, i) => {
+                    const el = document.getElementById(id);
+                    if (i + 1 < step) el.textContent = '✅';
+                    else if (i + 1 === step) el.textContent = '🔄';
+                });
+
+                if (status === 'review') {
+                    clearInterval(pollTimer);
+                    ['s1icon','s2icon','s3icon','s4icon'].forEach(id => document.getElementById(id).textContent = '✅');
+                    loadPreview(bidId);
+                } else if (status === 'ready') {
+                    clearInterval(pollTimer);
+                    showDownload(bidId);
+                } else if (status === 'error') {
+                    clearInterval(pollTimer);
+                }
+            }, 2500);
+        }
+
+        async function loadPreview(bidId) {
+            const res = await fetchWithAuth(`/api/gem/${bidId}/preview`);
+            if (!res || !res.ok) return;
+            const data = await res.json();
+            document.getElementById('reviewScope').value = data.scope_analysis || '';
+            document.getElementById('reviewTechnical').value = data.technical_proposal || '';
+            document.getElementById('reviewCompliance').value = data.compliance_checklist || '';
+            document.getElementById('reviewPrice').value = data.price_justification || '';
+            document.getElementById('progressSection').classList.add('hidden');
+            document.getElementById('reviewSection').classList.remove('hidden');
+        }
+
+        async function approveBid() {
+            const edits = {
+                scope_analysis: document.getElementById('reviewScope').value,
+                technical_proposal: document.getElementById('reviewTechnical').value,
+                compliance_checklist: document.getElementById('reviewCompliance').value,
+                price_justification: document.getElementById('reviewPrice').value,
+            };
+            const res = await fetchWithAuth(`/api/gem/${currentBidId}/approve`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(edits),
+            });
+            if (!res || !res.ok) return;
+            document.getElementById('reviewSection').classList.add('hidden');
+            showDownload(currentBidId);
+        }
+
+        function showDownload(bidId) {
+            document.getElementById('downloadLink').href = `/api/gem/${bidId}/download`;
+            document.getElementById('downloadSection').classList.remove('hidden');
+            loadHistory();
+        }
+
+        async function loadHistory() {
+            const res = await fetchWithAuth('/api/gem/list');
+            const el = document.getElementById('historyTable');
+            if (!res || !res.ok) { el.textContent = 'Failed to load.'; return; }
+            const bids = await res.json();
+            if (!bids.length) { el.textContent = 'No bids yet.'; return; }
+            el.innerHTML = `<table class="w-full text-left"><thead><tr class="text-gray-400 text-xs uppercase border-b">
+                <th class="pb-2">Tender ID</th><th class="pb-2">Title</th><th class="pb-2">Status</th><th class="pb-2">Created</th><th class="pb-2"></th></tr></thead>
+                <tbody>${bids.map(b => `<tr class="border-b last:border-0">
+                    <td class="py-2 font-mono text-xs">${b.tender_id}</td>
+                    <td class="py-2 text-xs">${b.tender_title}</td>
+                    <td class="py-2 text-xs">${b.status}</td>
+                    <td class="py-2 text-gray-400 text-xs">${new Date(b.created_at).toLocaleDateString()}</td>
+                    <td class="py-2">${b.status === 'ready' ? `<a href="/api/gem/${b.id}/download" target="_blank" class="text-blue-600 hover:underline text-xs">Download</a>` : ''}</td>
+                </tr>`).join('')}</tbody></table>`;
+        }
+    </script>
+</body>
+</html>

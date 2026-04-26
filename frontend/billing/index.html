@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChetnaApps — Billing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/static/app.js"></script>
+    <style>body { font-family: 'Inter', system-ui, sans-serif; }</style>
+</head>
+<body class="bg-gray-50 min-h-screen" onload="requireAuth(); init();">
+
+    <div id="header"></div>
+
+    <main class="max-w-4xl mx-auto px-6 py-10">
+        <h2 class="text-xl font-semibold text-gray-800 mb-1">Billing Planner</h2>
+        <p class="text-gray-500 text-sm mb-8">Create milestone-based billing schedules with GST and retention calculations.</p>
+
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Project Details</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="sm:col-span-2">
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Project Name</label>
+                    <input id="projectName" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Road widening NH-48 Package 3">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Total Contract Value (₹)</label>
+                    <input id="totalValue" type="number" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="5000000" oninput="calcMilestones()">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">GST Rate (%)</label>
+                    <select id="gstRate" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" onchange="calcMilestones()">
+                        <option value="5">5%</option>
+                        <option value="12" selected>12%</option>
+                        <option value="18">18%</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Retention (%)</label>
+                    <input id="retentionPct" type="number" value="5" min="0" max="20" class="w-full border border-gray-300 rounded px-3 py-2 text-sm" oninput="calcMilestones()">
+                </div>
+            </div>
+        </div>
+
+        <!-- Milestones -->
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-semibold text-gray-700">Milestones</h3>
+                <button onclick="addMilestone()" class="text-sm text-blue-700 hover:underline">+ Add Milestone</button>
+            </div>
+            <div class="grid grid-cols-12 gap-2 text-xs text-gray-400 uppercase mb-2 px-1">
+                <div class="col-span-4">Name</div>
+                <div class="col-span-2">%</div>
+                <div class="col-span-2">Due Date</div>
+                <div class="col-span-3">Net Payable (est.)</div>
+                <div class="col-span-1"></div>
+            </div>
+            <div id="milestones" class="space-y-2"></div>
+            <div class="mt-4 pt-4 border-t text-sm text-right space-x-4">
+                <span class="text-gray-500">Total %: <span id="totalPct" class="font-semibold text-gray-800">0</span></span>
+            </div>
+        </div>
+
+        <div id="errorMsg" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded px-4 py-3 mb-4"></div>
+
+        <div class="flex gap-3 mb-10">
+            <button onclick="createPlan('excel')" class="flex-1 py-2 rounded text-sm font-medium text-white" style="background:#166534">Download Excel</button>
+            <button onclick="createPlan('pdf')" class="flex-1 py-2 rounded text-sm font-medium text-white" style="background:#1A3A6B">Download PDF</button>
+        </div>
+
+        <!-- History -->
+        <div class="bg-white border border-gray-200 rounded-lg p-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Billing History</h3>
+            <div id="historyTable" class="text-sm text-gray-500">Loading...</div>
+        </div>
+    </main>
+
+    <script>
+        let milestoneCount = 0;
+
+        function init() {
+            document.getElementById('header').innerHTML = renderHeader('Billing');
+            addMilestone('Mobilisation advance', 10);
+            addMilestone('Earthwork completion', 25);
+            loadHistory();
+        }
+
+        function addMilestone(name = '', pct = 0) {
+            milestoneCount++;
+            const id = milestoneCount;
+            const div = document.createElement('div');
+            div.id = `ms-${id}`;
+            div.className = 'grid grid-cols-12 gap-2 items-center';
+            div.innerHTML = `
+                <div class="col-span-4">
+                    <input type="text" class="ms-name w-full border border-gray-300 rounded px-3 py-2 text-sm" value="${name}" placeholder="Milestone name">
+                </div>
+                <div class="col-span-2">
+                    <input type="number" class="ms-pct w-full border border-gray-300 rounded px-3 py-2 text-sm" value="${pct}" min="0" max="100" oninput="calcMilestones()">
+                </div>
+                <div class="col-span-2">
+                    <input type="date" class="ms-date w-full border border-gray-300 rounded px-3 py-2 text-sm">
+                </div>
+                <div class="col-span-3 text-sm text-gray-700 ms-net px-1">—</div>
+                <div class="col-span-1 flex justify-center">
+                    <button onclick="document.getElementById('ms-${id}').remove(); calcMilestones();" class="text-gray-400 hover:text-red-500 text-lg">×</button>
+                </div>`;
+            document.getElementById('milestones').appendChild(div);
+            calcMilestones();
+        }
+
+        function calcMilestones() {
+            const total = parseFloat(document.getElementById('totalValue').value) || 0;
+            const gst = parseFloat(document.getElementById('gstRate').value) / 100;
+            const ret = parseFloat(document.getElementById('retentionPct').value) / 100;
+            let totalPct = 0;
+            document.querySelectorAll('#milestones > div').forEach(row => {
+                const pct = parseFloat(row.querySelector('.ms-pct')?.value) || 0;
+                totalPct += pct;
+                const base = total * pct / 100;
+                const gstAmt = base * gst;
+                const retAmt = base * ret;
+                const net = base + gstAmt - retAmt;
+                row.querySelector('.ms-net').textContent = total ? `₹${net.toLocaleString('en-IN', { minimumFractionDigits: 0 })}` : '—';
+            });
+            document.getElementById('totalPct').textContent = totalPct;
+            document.getElementById('totalPct').style.color = totalPct === 100 ? '#166534' : totalPct > 100 ? '#dc2626' : '#92400e';
+        }
+
+        async function createPlan(outputType) {
+            const milestones = [];
+            document.querySelectorAll('#milestones > div').forEach(row => {
+                milestones.push({
+                    name: row.querySelector('.ms-name')?.value || '',
+                    percent: parseFloat(row.querySelector('.ms-pct')?.value) || 0,
+                    due_date: row.querySelector('.ms-date')?.value || null,
+                });
+            });
+
+            const payload = {
+                project_name: document.getElementById('projectName').value,
+                total_contract_value: parseFloat(document.getElementById('totalValue').value),
+                gst_rate: parseFloat(document.getElementById('gstRate').value),
+                retention_percent: parseFloat(document.getElementById('retentionPct').value),
+                milestones,
+            };
+
+            const errEl = document.getElementById('errorMsg');
+            errEl.classList.add('hidden');
+
+            const res = await fetchWithAuth('/api/billing/create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+
+            if (!res) return;
+            if (!res.ok) {
+                const e = await res.json();
+                errEl.textContent = e.detail || 'Failed';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const { plan_id } = await res.json();
+            window.open(`/api/billing/${plan_id}/${outputType}`, '_blank');
+            loadHistory();
+        }
+
+        async function loadHistory() {
+            const res = await fetchWithAuth('/api/billing/list');
+            const el = document.getElementById('historyTable');
+            if (!res || !res.ok) { el.textContent = 'Failed to load.'; return; }
+            const plans = await res.json();
+            if (!plans.length) { el.textContent = 'No plans yet.'; return; }
+            el.innerHTML = `<table class="w-full text-left"><thead><tr class="text-gray-400 text-xs uppercase border-b">
+                <th class="pb-2">Project</th><th class="pb-2">Value</th><th class="pb-2">Created</th><th class="pb-2"></th></tr></thead>
+                <tbody>${plans.map(p => `<tr class="border-b last:border-0">
+                    <td class="py-2">${p.project_name}</td>
+                    <td class="py-2">₹${Number(p.total_value).toLocaleString('en-IN')}</td>
+                    <td class="py-2 text-gray-400">${new Date(p.created_at).toLocaleDateString()}</td>
+                    <td class="py-2 space-x-2">
+                        <a href="/api/billing/${p.id}/excel" target="_blank" class="text-green-700 hover:underline text-xs">Excel</a>
+                        <a href="/api/billing/${p.id}/pdf" target="_blank" class="text-blue-600 hover:underline text-xs">PDF</a>
+                    </td>
+                </tr>`).join('')}</tbody></table>`;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChetnaApps — Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/static/app.js"></script>
+    <style>body { font-family: 'Inter', system-ui, sans-serif; }</style>
+</head>
+<body class="bg-gray-50 min-h-screen" onload="requireAuth(); renderDashboardHeader();">
+
+    <div id="header"></div>
+
+    <main class="max-w-5xl mx-auto px-6 py-10">
+        <h2 class="text-xl font-semibold text-gray-800 mb-2">Modules</h2>
+        <p class="text-gray-500 text-sm mb-8">Select a module to get started.</p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+
+            <a href="/attendance/" class="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-md hover:border-blue-300 transition-all group">
+                <div class="flex items-start gap-4">
+                    <div class="text-2xl">📋</div>
+                    <div>
+                        <h3 class="font-semibold text-gray-800 group-hover:text-blue-700">Attendance Accumulator</h3>
+                        <p class="text-sm text-gray-500 mt-1">Upload attendance images and Excel files. AI extracts and merges into a consolidated sheet.</p>
+                        <span class="inline-block mt-3 text-xs font-medium px-2 py-1 rounded" style="background:#EBF2FF;color:#1A3A6B">AI-powered</span>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/invoice/" class="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-md hover:border-blue-300 transition-all group">
+                <div class="flex items-start gap-4">
+                    <div class="text-2xl">🧾</div>
+                    <div>
+                        <h3 class="font-semibold text-gray-800 group-hover:text-blue-700">Invoice Builder</h3>
+                        <p class="text-sm text-gray-500 mt-1">Generate GST-compliant PDF invoices from a form or uploaded Excel data.</p>
+                        <span class="inline-block mt-3 text-xs font-medium px-2 py-1 rounded" style="background:#F0FDF4;color:#166534">PDF output</span>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/billing/" class="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-md hover:border-blue-300 transition-all group">
+                <div class="flex items-start gap-4">
+                    <div class="text-2xl">📊</div>
+                    <div>
+                        <h3 class="font-semibold text-gray-800 group-hover:text-blue-700">Billing Planner</h3>
+                        <p class="text-sm text-gray-500 mt-1">Create milestone billing schedules with GST breakdowns. Export Excel + PDF.</p>
+                        <span class="inline-block mt-3 text-xs font-medium px-2 py-1 rounded" style="background:#FFFBEB;color:#92400E">Excel + PDF</span>
+                    </div>
+                </div>
+            </a>
+
+            <a href="/gem-bidder/" class="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-md hover:border-blue-300 transition-all group">
+                <div class="flex items-start gap-4">
+                    <div class="text-2xl">📝</div>
+                    <div>
+                        <h3 class="font-semibold text-gray-800 group-hover:text-blue-700">GEM Bidder Assistant</h3>
+                        <p class="text-sm text-gray-500 mt-1">Enter tender details. Claude drafts the full technical bid document for review before download.</p>
+                        <span class="inline-block mt-3 text-xs font-medium px-2 py-1 rounded" style="background:#EBF2FF;color:#1A3A6B">AI-powered</span>
+                    </div>
+                </div>
+            </a>
+
+        </div>
+    </main>
+
+    <script>
+        function renderDashboardHeader() {
+            document.getElementById('header').innerHTML = renderHeader('');
+        }
+    </script>
+</body>
+</html>

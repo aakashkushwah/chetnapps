@@ -1,0 +1,104 @@
+version: '3.9'
+
+services:
+
+  nginx:
+    image: nginx:alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on: [gateway, attendance, invoice, billing, gem-bidder]
+    restart: unless-stopped
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: chetnaapps
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER}"]
+      interval: 5s
+      retries: 5
+
+  gateway:
+    build: ./services/gateway
+    ports:
+      - "8000:8000"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      DB_URL: postgresql://${DB_USER}:${DB_PASS}@db:5432/chetnaapps
+      JWT_SECRET: ${JWT_SECRET}
+      ATTENDANCE_URL: http://attendance:8001
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  attendance:
+    build: ./services/attendance
+    ports:
+      - "8001:8001"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      DB_URL: postgresql://${DB_USER}:${DB_PASS}@db:5432/chetnaapps
+    volumes:
+      - ./storage:/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  invoice:
+    build: ./services/invoice
+    ports:
+      - "8002:8002"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/chetnaapps
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      STORAGE_PATH: /storage
+    volumes:
+      - ./storage:/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  billing:
+    build: ./services/billing
+    ports:
+      - "8003:8003"
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/chetnaapps
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      STORAGE_PATH: /storage
+    volumes:
+      - ./storage:/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  gem-bidder:
+    build: ./services/gem-bidder
+    ports:
+      - "8004:8004"
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      DB_URL: postgresql://${DB_USER}:${DB_PASS}@db:5432/chetnaapps
+    volumes:
+      - ./storage:/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata: {}

@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChetnaApps — Invoice</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/static/app.js"></script>
+    <style>body { font-family: 'Inter', system-ui, sans-serif; }</style>
+</head>
+<body class="bg-gray-50 min-h-screen" onload="requireAuth(); init();">
+
+    <div id="header"></div>
+
+    <main class="max-w-4xl mx-auto px-6 py-10">
+        <h2 class="text-xl font-semibold text-gray-800 mb-1">Invoice Builder</h2>
+        <p class="text-gray-500 text-sm mb-8">Generate GST-compliant PDF invoices for Chetna Engineering.</p>
+
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Client Details</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Client Name</label>
+                    <input id="clientName" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="ABC Infrastructure Ltd">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Client GSTIN</label>
+                    <input id="clientGstin" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="29AABCU9603R1ZV">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Invoice Number</label>
+                    <input id="invoiceNumber" type="text" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" placeholder="CHETNA/2024-25/001">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Supply State</label>
+                    <select id="supplyState" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <option value="same">Same State (CGST + SGST)</option>
+                        <option value="different">Different State (IGST)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Invoice Date</label>
+                    <input id="invoiceDate" type="date" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">Due Date</label>
+                    <input id="dueDate" type="date" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-gray-600 mb-1">GST Rate (%)</label>
+                    <select id="gstRate" class="w-full border border-gray-300 rounded px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <option value="5">5%</option>
+                        <option value="12">12%</option>
+                        <option value="18" selected>18%</option>
+                        <option value="28">28%</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Line items -->
+        <div class="bg-white border border-gray-200 rounded-lg p-6 mb-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="font-semibold text-gray-700">Line Items</h3>
+                <button onclick="addLineItem()" class="text-sm text-blue-700 hover:underline">+ Add Item</button>
+            </div>
+            <div id="lineItems" class="space-y-3"></div>
+            <div class="mt-4 text-right text-sm">
+                <span class="text-gray-500">Subtotal: </span>
+                <span id="subtotalDisplay" class="font-semibold text-gray-800">₹0.00</span>
+            </div>
+        </div>
+
+        <div id="errorMsg" class="hidden bg-red-50 border border-red-200 text-red-700 text-sm rounded px-4 py-3 mb-4"></div>
+
+        <button onclick="createInvoice()" class="w-full py-2 rounded text-sm font-medium text-white mb-10" style="background:#1A3A6B">Generate Invoice PDF</button>
+
+        <!-- History -->
+        <div class="bg-white border border-gray-200 rounded-lg p-6">
+            <h3 class="font-semibold text-gray-700 mb-4">Invoice History</h3>
+            <div id="historyTable" class="text-sm text-gray-500">Loading...</div>
+        </div>
+    </main>
+
+    <script>
+        let lineItemCount = 0;
+
+        function init() {
+            document.getElementById('header').innerHTML = renderHeader('Invoice');
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('invoiceDate').value = today;
+            addLineItem();
+            loadHistory();
+        }
+
+        function addLineItem() {
+            lineItemCount++;
+            const id = lineItemCount;
+            const div = document.createElement('div');
+            div.id = `item-${id}`;
+            div.className = 'grid grid-cols-12 gap-2 items-end';
+            div.innerHTML = `
+                <div class="col-span-4">
+                    ${id === 1 ? '<label class="block text-xs text-gray-500 mb-1">Description</label>' : ''}
+                    <input type="text" class="item-desc w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="Civil works Phase 1">
+                </div>
+                <div class="col-span-2">
+                    ${id === 1 ? '<label class="block text-xs text-gray-500 mb-1">HSN Code</label>' : ''}
+                    <input type="text" class="item-hsn w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="9954">
+                </div>
+                <div class="col-span-2">
+                    ${id === 1 ? '<label class="block text-xs text-gray-500 mb-1">Qty</label>' : ''}
+                    <input type="number" class="item-qty w-full border border-gray-300 rounded px-3 py-2 text-sm" value="1" min="0.01" step="0.01" oninput="calcTotals()">
+                </div>
+                <div class="col-span-3">
+                    ${id === 1 ? '<label class="block text-xs text-gray-500 mb-1">Rate (₹)</label>' : ''}
+                    <input type="number" class="item-rate w-full border border-gray-300 rounded px-3 py-2 text-sm" placeholder="0.00" min="0" step="0.01" oninput="calcTotals()">
+                </div>
+                <div class="col-span-1 flex justify-center pb-1">
+                    <button onclick="document.getElementById('item-${id}').remove(); calcTotals();" class="text-gray-400 hover:text-red-500 text-lg">×</button>
+                </div>`;
+            document.getElementById('lineItems').appendChild(div);
+        }
+
+        function calcTotals() {
+            let subtotal = 0;
+            document.querySelectorAll('#lineItems > div').forEach(row => {
+                const qty = parseFloat(row.querySelector('.item-qty')?.value) || 0;
+                const rate = parseFloat(row.querySelector('.item-rate')?.value) || 0;
+                subtotal += qty * rate;
+            });
+            document.getElementById('subtotalDisplay').textContent = '₹' + subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 });
+            return subtotal;
+        }
+
+        async function createInvoice() {
+            const items = [];
+            document.querySelectorAll('#lineItems > div').forEach(row => {
+                const qty = parseFloat(row.querySelector('.item-qty')?.value) || 0;
+                const rate = parseFloat(row.querySelector('.item-rate')?.value) || 0;
+                items.push({
+                    description: row.querySelector('.item-desc')?.value || '',
+                    hsn_code: row.querySelector('.item-hsn')?.value || '',
+                    quantity: qty, rate, amount: qty * rate,
+                });
+            });
+
+            const payload = {
+                client_name: document.getElementById('clientName').value,
+                client_gstin: document.getElementById('clientGstin').value,
+                invoice_number: document.getElementById('invoiceNumber').value,
+                invoice_date: document.getElementById('invoiceDate').value,
+                due_date: document.getElementById('dueDate').value,
+                supply_state: document.getElementById('supplyState').value,
+                gst_rate: parseInt(document.getElementById('gstRate').value),
+                line_items: items,
+            };
+
+            const errEl = document.getElementById('errorMsg');
+            errEl.classList.add('hidden');
+
+            const res = await fetchWithAuth('/api/invoice/create', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+
+            if (!res) return;
+            if (!res.ok) {
+                const e = await res.json();
+                errEl.textContent = e.detail || 'Failed to create invoice';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const { invoice_id } = await res.json();
+            window.open(`/api/invoice/${invoice_id}/pdf`, '_blank');
+            loadHistory();
+        }
+
+        async function loadHistory() {
+            const res = await fetchWithAuth('/api/invoice/list');
+            const el = document.getElementById('historyTable');
+            if (!res || !res.ok) { el.textContent = 'Failed to load.'; return; }
+            const invoices = await res.json();
+            if (!invoices.length) { el.textContent = 'No invoices yet.'; return; }
+            el.innerHTML = `<table class="w-full text-left"><thead><tr class="text-gray-400 text-xs uppercase border-b">
+                <th class="pb-2">Number</th><th class="pb-2">Client</th><th class="pb-2">Total</th><th class="pb-2">Date</th><th class="pb-2"></th></tr></thead>
+                <tbody>${invoices.map(i => `<tr class="border-b last:border-0">
+                    <td class="py-2 font-mono text-xs">${i.invoice_number}</td>
+                    <td class="py-2">${i.client_name}</td>
+                    <td class="py-2">₹${Number(i.total).toLocaleString('en-IN')}</td>
+                    <td class="py-2 text-gray-400">${i.invoice_date}</td>
+                    <td class="py-2"><a href="/api/invoice/${i.id}/pdf" target="_blank" class="text-blue-600 hover:underline text-xs">PDF</a></td>
+                </tr>`).join('')}</tbody></table>`;
+        }
+    </script>
+</body>
+</html>
